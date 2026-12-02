@@ -267,12 +267,14 @@ and replace the regression with a model that suits the variable.
    model registration form; the challenge builds the model's catalog entry from
    it, and re-reads it when it changes. Leave out any question you do not want to
    answer.
-3. **Registration.** Open the **Register a model repository** issue form on the
-   [challenge repository](https://github.com/LTREB-reservoirs/vera4cast-challenge/issues/new/choose),
-   give this repository's address (it can be on GitHub, GitLab,
-   Bitbucket or Codeberg) and say that your forecasts are in the repository. A bot
-   checks it, adds it to the list of repositories the challenge reads, and closes
-   the issue.
+3. **Registration.** The form is on the challenge's repository, not in this one. For this example, open
+   [the registration form with this repository filled in](https://github.com/LTREB-reservoirs/vera4cast-challenge/issues/new?template=register-forecast-repo.yml&repository=LTREB-reservoirs/vera4cast-example-forecast)
+   and submit it. For your own repository, open **Register a model repository** from the challenge's
+   [new issue page](https://github.com/LTREB-reservoirs/vera4cast-challenge/issues/new/choose) (or
+   change the `repository=` part of that link) and give your repository's address (it can be on GitHub,
+   GitLab, Bitbucket, Codeberg or Hugging Face). The form has no other question: the challenge reads
+   the model's description from `challenge-model.yaml`. A bot checks the repository, adds it to the list
+   the challenge reads, and closes the issue.
 
 After that, every new file is checked the next time the challenge processes
 submissions. What happened to each file, with the reason for any rejection, is
