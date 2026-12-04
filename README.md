@@ -294,7 +294,7 @@ cut so that nothing after the origin is in them:
 | File | What |
 |---|---|
 | `train` | the targets known at the origin (what a forecaster had then) |
-| `weather_history` | the NOAA GEFS analysis, hourly, in the year before the origin |
+| `weather_history` | the NOAA GEFS analysis, hourly, for the whole past up to the origin |
 | `weather_forecast` | the GEFS run initialised at the origin: 31 members, hourly, 35 days |
 | `eval` | the observations a forecast from the origin is scored on |
 

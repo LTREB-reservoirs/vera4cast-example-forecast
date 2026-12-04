@@ -6,7 +6,7 @@ lists one) are past dates, *origins*, for which it publishes what a forecaster h
 so that nothing after the origin is in it:
 
   train             the targets known at the origin
-  weather_history   the NOAA GEFS analysis (hourly) in the year before the origin
+  weather_history   the NOAA GEFS analysis (hourly) for the whole past up to the origin
   weather_forecast  the NOAA GEFS run (31 members, hourly) initialised at the origin
   eval              the observations the forecast is scored on (not used here)
 
@@ -32,7 +32,8 @@ Environment variables
   FORCE           set to 1 to replace a file that already exists
   VARIABLES       the variables to forecast, comma separated (default: Temp_C_mean_shallowest,Temp_C_mean,
                   kept to those of the set). A variable at several positions gets one series per position.
-  TRAIN_DAYS      days of history for the regression (default: 365, the weather_history's length)
+  TRAIN_DAYS      days of history for the regression (default: all of the train file, every year of
+                  targets known at the origin, with the weather_history's matching days)
   MAX_STALE_DAYS  skip a position not observed for this many days before the origin (default: 30)
   WEATHER_VARIABLES  the weather to regress on, comma separated, in the names of the challenge's weather
                   files (default: air_temperature, in K): air_temperature, relative_humidity, air_pressure,
@@ -54,7 +55,8 @@ MODEL_ID = "example_air2water"       # must match challenge-model.yaml
 SERIES = ["site_id", "variable", "z", "z_ref"]   # a series: a site, a variable and a position
 SET_ID = os.environ.get("REFORECAST_ID") or sys.exit("Set REFORECAST_ID to a reforecast set's id "
                                                      "(`challenge reforecast tasks <id>`).")
-TRAIN_DAYS = int(os.environ.get("TRAIN_DAYS", "365"))
+# Every day of the train file by default (all of the targets known at the origin); TRAIN_DAYS caps it.
+TRAIN_DAYS = int(os.environ["TRAIN_DAYS"]) if os.environ.get("TRAIN_DAYS") else None
 MAX_STALE_DAYS = int(os.environ.get("MAX_STALE_DAYS", "30"))
 WEATHER = [v.strip() for v in os.environ.get("WEATHER_VARIABLES", "air_temperature").split(",")]
 
@@ -86,6 +88,7 @@ def design(frame):
     return np.column_stack([np.ones(len(frame))] + [frame[c].to_numpy() for c in WEATHER])
 
 
+not_built = []
 for origin in origins:
     file = out / f"{THEME}-{origin}-{MODEL_ID}.parquet"
     if file.exists() and os.environ.get("FORCE") != "1":
@@ -97,13 +100,15 @@ for origin in origins:
     history = reforecast.read(SET_ID, "weather_history", origin, cfg)
     future = reforecast.read(SET_ID, "weather_forecast", origin, cfg)
     if train is None or history is None or future is None:
-        print(f"{origin}: the set has no train or weather files for this origin; skipped")
+        print(f"{origin}: the set has no train or weather files for this origin (not built yet?); skipped")
+        not_built.append(origin)
         continue
 
     # Targets known at the origin: one series per site, variable and position.
     targets = train[train["variable"].isin(VARIABLES) & train["observation"].notna()].copy()
     targets["date"] = pd.to_datetime(targets["datetime"], utc=True).dt.tz_localize(None).dt.normalize()
-    targets = targets[targets["date"] > reference - pd.Timedelta(days=TRAIN_DAYS)]
+    if TRAIN_DAYS:
+        targets = targets[targets["date"] > reference - pd.Timedelta(days=TRAIN_DAYS)]
     for column in ("z", "z_ref"):
         if column not in targets:
             targets[column] = np.nan
@@ -153,3 +158,10 @@ for origin in origins:
     })
     forecast.to_parquet(file, index=False)
     print(f"{origin}: {forecast.groupby(SERIES, dropna=False).ngroups} series, {len(forecast)} rows -> {file}")
+
+# Say so loudly when the set is not there at all: a run that skipped every origin is not a success.
+if origins and len(not_built) == len(origins):
+    sys.exit(f"None of the {len(origins)} origins of {SET_ID} has its files yet: the challenge has not built "
+             "the set (its `reforecast` workflow), or is still building it. Try again later.")
+if not_built:
+    print(f"{len(not_built)} of {len(origins)} origins are not built yet; run again later for those.")

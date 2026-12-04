@@ -4,7 +4,7 @@
 # The challenge's reforecast sets (`reforecasts` in its configuration) are past dates, *origins*,
 # for which it publishes what a forecaster had then, already cut so that nothing after the origin is
 # in it: `train` (the targets known at the origin), `weather_history` (the NOAA GEFS analysis, hourly,
-# in the year before), `weather_forecast` (the GEFS run initialised at the origin, 31 members, hourly)
+# for the whole past up to the origin), `weather_forecast` (the GEFS run initialised at the origin, 31 members, hourly)
 # and `eval` (the observations the forecast is scored on, not used here).
 #
 # For each origin this fits forecast.R's model, water temperature against the day's weather, to that
@@ -22,7 +22,8 @@
 # challenge-tools release with `challenge reforecast`).
 #
 # Environment variables: REFORECAST_ID (required), ORIGINS (comma separated; default all of the set's),
-# FORCE, VARIABLES (default Temp_C_mean_shallowest,Temp_C_mean, kept to the set's), TRAIN_DAYS (365),
+# FORCE, VARIABLES (default Temp_C_mean_shallowest,Temp_C_mean, kept to the set's), TRAIN_DAYS (default:
+# every day of the train file),
 # MAX_STALE_DAYS (30), WEATHER_VARIABLES (default air_temperature; the names of the challenge's
 # weather files: air_temperature, relative_humidity, air_pressure, precipitation_flux,
 # surface_downwelling_shortwave_flux_in_air, surface_downwelling_longwave_flux_in_air,
@@ -36,7 +37,8 @@ theme <- "water"                      # prefix of the file names (as forecast.R'
 model_id <- "example_air2water"       # must match challenge-model.yaml
 set_id <- Sys.getenv("REFORECAST_ID")
 if (!nzchar(set_id)) stop("Set REFORECAST_ID to a reforecast set's id.")
-train_days <- as.integer(Sys.getenv("TRAIN_DAYS", "365"))
+# Every day of the train file by default (all of the targets known at the origin); TRAIN_DAYS caps it.
+train_days <- if (nzchar(Sys.getenv("TRAIN_DAYS"))) as.integer(Sys.getenv("TRAIN_DAYS")) else Inf
 max_stale_days <- as.integer(Sys.getenv("MAX_STALE_DAYS", "30"))
 weather <- trimws(strsplit(Sys.getenv("WEATHER_VARIABLES", "air_temperature"), ",")[[1]])
 python <- tools_python()
@@ -84,6 +86,7 @@ daily <- function(hourly, by) {
   out
 }
 
+not_built <- 0L
 for (origin in as.list(origins)) {
   origin <- as.Date(origin)
   file <- file.path("reforecasts", set_id, paste0(theme, "-", origin, "-", model_id, ".csv.gz"))
@@ -94,7 +97,8 @@ for (origin in as.list(origins)) {
   # Only this origin's files.
   files <- reforecast_get(set_id, origin, out = tempfile("reforecast"), python = python)
   if (is.null(files$train) || is.null(files$weather_history) || is.null(files$weather_forecast)) {
-    message(origin, ": the set has no train or weather files for this origin; skipped")
+    message(origin, ": the set has no train or weather files for this origin (not built yet?); skipped")
+    not_built <- not_built + 1L
     next
   }
   targets <- files$train
@@ -139,3 +143,10 @@ for (origin in as.list(origins)) {
   write_csv(forecast, file, na = "")
   message(origin, ": ", length(pieces), " series, ", nrow(forecast), " rows -> ", file)
 }
+
+# Say so loudly when the set is not there at all: a run that skipped every origin is not a success.
+if (length(origins) > 0 && not_built == length(origins)) {
+  stop("None of the ", length(origins), " origins of ", set_id, " has its files yet: the challenge has not ",
+       "built the set (its `reforecast` workflow), or is still building it. Try again later.")
+}
+if (not_built > 0) message(not_built, " of ", length(origins), " origins are not built yet; run again later for those.")
