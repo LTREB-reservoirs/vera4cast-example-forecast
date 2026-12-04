@@ -1,0 +1,90 @@
+# Reforecasts: runs model/reforecast.py for the past dates (origins) of one of the challenge's
+# reforecast sets and commits the files to reforecasts/<set id>/, where the challenge reads them
+# (it scores them on the set's eval files and shows them on its Reforecasts page). See
+# "Reforecasts" in README.md.
+#
+# Manual only: run it when the challenge has built the set, and again after changing the model
+# (a file that exists is kept unless `force`; a new push for an origin replaces the old one in the
+# challenge's summary). With `commit` off it makes, checks and scores the files without committing
+# them: a trial run.
+name: reforecast
+
+on:
+  workflow_dispatch:
+    inputs:
+      reforecast_id:
+        description: The reforecast set (an id in the challenge's `reforecasts`)
+        default: vera-water-2024-v1
+      origins:
+        description: "Origins to forecast, comma separated (blank = every origin of the set)"
+        default: ''
+      force:
+        description: Make origins again whose files exist already
+        type: boolean
+        default: false
+      commit:
+        description: Commit the files (off = a trial run that only makes, checks and scores them)
+        type: boolean
+        default: true
+
+# One job at a time changes the repository, so this commit never races a forecast or the clean-up.
+concurrency:
+  group: forecasts-repo
+  cancel-in-progress: false
+
+# The workflow commits the files with the repository's own token.
+permissions:
+  contents: write
+
+jobs:
+  reforecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      REFORECAST_ID: ${{ inputs.reforecast_id }}
+      ORIGINS: ${{ inputs.origins }}
+      FORCE: ${{ inputs.force && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install the packages
+        run: pip install -r requirements.txt
+
+      # Set the secrets S3_KEY and S3_SECRET (a key that can read the challenge's bucket) if the
+      # bucket is private. Without them the set's files are read by URL.
+      - name: Make the reforecasts
+        env:
+          S3_KEY: ${{ secrets.S3_KEY }}
+          S3_SECRET: ${{ secrets.S3_SECRET }}
+        run: python model/reforecast.py
+
+      # The checks the challenge applies (the set's origins and variables, a reforecast_id in every
+      # row), on the files this run made or changed; then the scores the challenge will compute.
+      - name: Check and score them
+        env:
+          S3_KEY: ${{ secrets.S3_KEY }}
+          S3_SECRET: ${{ secrets.S3_SECRET }}
+        run: |
+          set -uo pipefail
+          folder="reforecasts/$REFORECAST_ID"
+          files=$(git status --porcelain --untracked-files=all -- "$folder" | awk '{print $2}' |
+                  grep -E '\.(csv|csv\.gz|parquet)$' || true)
+          if [ -z "$files" ]; then echo "No new or changed reforecast files."; exit 0; fi
+          challenge reforecast check $files
+          challenge reforecast score "$REFORECAST_ID" $files
+
+      - name: Commit the reforecasts
+        if: ${{ inputs.commit }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "reforecasts/$REFORECAST_ID"
+          if git diff --cached --quiet; then echo "Nothing new to commit."; exit 0; fi
+          n=$(git diff --cached --name-only | wc -l | tr -d ' ')
+          git commit -m "Reforecasts of $REFORECAST_ID: $n file(s)"
+          git push

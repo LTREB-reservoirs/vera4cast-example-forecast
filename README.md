@@ -24,7 +24,7 @@ docs/MODEL_DESCRIPTION.md   how to answer the model description questions
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
 requirements.txt       the Python packages it needs, including challenge-tools
 .github/workflows/     optional: run the forecast every day and commit the file; check each push;
-                       clean up forecasts the challenge has already read
+                       clean up forecasts the challenge has already read; make reforecasts (by hand)
 ```
 
 The checks and the clean-up are not in this repository: they are the `challenge` command of the
@@ -321,6 +321,11 @@ for that reason; the challenge compares each model's real-time skill with the sk
 reforecasts it submitted before it started forecasting in real time, and flags a large drop.
 `ORIGINS` limits a run to some origins; a file that exists is kept unless `FORCE=1`, and a new push for
 an origin replaces the old one in the challenge's summary.
+
+On GitHub, the **reforecast** workflow (`.github/workflows/reforecast.yml`, run by hand from the
+Actions tab) does the same: it runs `model/reforecast.py` for the set (all origins, or those you list),
+checks and scores the new files, and commits them to `reforecasts/<set id>/`. Turn `commit` off for a
+trial run that only makes, checks and scores them. A file that exists is kept unless you tick `force`.
 
 These need a challenge-tools release that has `challenge reforecast` (newer than the version pinned in
 `requirements.txt` and the workflows).

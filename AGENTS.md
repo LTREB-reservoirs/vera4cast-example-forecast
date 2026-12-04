@@ -21,7 +21,7 @@ and no key to hand over: a submission is a file you push.
 | `model/forecast.py`, `model/forecast.R` | The same model in Python and in R: read targets and weather, fit, forecast, write a file. Use one. This is what you replace with your own model. |
 | `challenge.yaml` | Which challenge this submits to (project_id, theme and its configuration file). Every address the scripts use is found from it. |
 | `docs/MODEL_DESCRIPTION.md` | How to answer the model description questions in `challenge-model.yaml`. |
-| `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`). Schedules are off (when on, `forecast.yml` runs at 07:47 and 11:47 UTC, an hour after the weather dataset's daily 06:45 update and again as a backup, so a late or dropped run still meets the date deadline in README.md). |
+| `.github/workflows/` | Optional automation: make a forecast daily (`forecast.yml` or `forecast-python.yml`) and clean up (`cleanup-forecasts.yml`); `reforecast.yml` (by hand only) makes a set's reforecasts with `model/reforecast.py`, checks and scores them, and commits them unless `commit` is off. Schedules are off (when on, `forecast.yml` runs at 07:47 and 11:47 UTC, an hour after the weather dataset's daily 06:45 update and again as a backup, so a late or dropped run still meets the date deadline in README.md). |
 
 ## Commands
 
