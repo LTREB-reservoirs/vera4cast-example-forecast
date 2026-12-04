@@ -16,6 +16,8 @@ and no key to hand over: a submission is a file you push.
 |---|---|
 | `forecasts/` | The forecast files. The only place the challenge reads. |
 | `challenge-model.yaml` | Which model(s) this repository submits, and their metadata. |
+| `model/reforecast.py`, `model/reforecast.R` | The same model for the past dates (origins) of a reforecast set: one file per origin in `reforecasts/<set id>/`. |
+| `reforecasts/` | Reforecast files, one folder per set. Never real-time forecasts. |
 | `model/forecast.py`, `model/forecast.R` | The same model in Python and in R: read targets and weather, fit, forecast, write a file. Use one. This is what you replace with your own model. |
 | `challenge.yaml` | Which challenge this submits to (project_id, theme and its configuration file). Every address the scripts use is found from it. |
 | `docs/MODEL_DESCRIPTION.md` | How to answer the model description questions in `challenge-model.yaml`. |
@@ -32,6 +34,9 @@ challenge weather list                       # the weather variables you can use
 challenge check-forecast forecasts/<file>    # the `challenge` command is the challenge-tools package (requirements.txt)
 challenge check-model                        # the model description in challenge-model.yaml
 challenge cleanup --dry-run  # what the challenge has already processed
+REFORECAST_ID=vera-water-2024-v1 python model/reforecast.py   # reforecasts of a set's past dates (or Rscript model/reforecast.R)
+challenge reforecast score vera-water-2024-v1 reforecasts/vera-water-2024-v1/   # scored as the challenge will
+challenge reforecast check reforecasts/vera-water-2024-v1/*   # the set's rules
 ```
 
 `forecast.py` and `forecast.R` read these environment variables (all optional):
@@ -112,6 +117,19 @@ If this summary and the challenge's "How to forecast" page disagree, the page is
 - **A second model in this repository:** add another entry under `models:` with its own
   `model_id` (and `path` if you want another folder). File names carry the model id, and
   `challenge cleanup` reads the list from `challenge-model.yaml`.
+
+## Reforecasts
+
+- **Train an origin's model on that origin's `train` and `weather_history` files only**, and drive it with
+  that origin's `weather_forecast`. Never use the real-time targets (`read_targets()`), the `eval` file,
+  another origin's files or `challenge weather history`/`weather_history()` for a reforecast: they contain
+  the future.
+- Reforecast files go in `reforecasts/<set id>/`, never `forecasts/`, and every row has a `reforecast_id`
+  column naming the set. `challenge reforecast check` must say "no problems found".
+- The weather in the reforecast files uses the challenge's names and units (`air_temperature` in K), not
+  dynamical.org's (`temperature_2m` in degrees C): do not mix them in one model.
+- Pushing reforecasts is publishing, as for forecasts: ask the user first. The challenge flags a model whose
+  real-time skill falls well below the skill of the reforecasts it submitted before going live.
 
 ## Before you push
 

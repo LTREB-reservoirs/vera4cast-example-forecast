@@ -18,6 +18,8 @@ forecasts/             the forecast files (this example names them water-<refere
 model/                 the example model: what you replace with your own
   forecast.R             makes a forecast and writes the file (R)
   forecast.py            the same forecast, in Python only
+  reforecast.R, reforecast.py   the same model for the past dates of a reforecast set (see "Reforecasts")
+reforecasts/           reforecast files, one folder per set (reforecasts/<set id>/)
 docs/MODEL_DESCRIPTION.md   how to answer the model description questions
 AGENTS.md              guidance for an AI assistant writing and submitting forecasts here
 requirements.txt       the Python packages it needs, including challenge-tools
@@ -281,6 +283,47 @@ submissions. What happened to each file, with the reason for any rejection, is
 published at
 `<forecasts bucket>/submission_results/example_air2water.csv` (the challenge's
 "How to forecast" page gives the address).
+
+## Reforecasts: try a model on past dates before forecasting in real time
+
+The challenge has reforecast sets: past dates, *origins*, for which it publishes what a forecaster
+had then. `vera-water-2024-v1` has a weekly origin through 2024 for `Temp_C_mean`, `DO_mgL_mean` and
+`Chla_ugL_mean` at both reservoirs, up to 35 days ahead. For each origin there are four files, already
+cut so that nothing after the origin is in them:
+
+| File | What |
+|---|---|
+| `train` | the targets known at the origin (what a forecaster had then) |
+| `weather_history` | the NOAA GEFS analysis, hourly, in the year before the origin |
+| `weather_forecast` | the GEFS run initialised at the origin: 31 members, hourly, 35 days |
+| `eval` | the observations a forecast from the origin is scored on |
+
+```sh
+challenge reforecast tasks vera-water-2024-v1                        # the origins and their files
+challenge reforecast get vera-water-2024-v1 --origin 2024-07-07      # one origin's files, to look at
+REFORECAST_ID=vera-water-2024-v1 python model/reforecast.py           # or: Rscript model/reforecast.R
+challenge reforecast score vera-water-2024-v1 reforecasts/vera-water-2024-v1/   # scored as the challenge will
+challenge reforecast check reforecasts/vera-water-2024-v1/*          # what the check workflow runs
+```
+
+`reforecast.py` and `reforecast.R` are the forecast scripts' model: for each origin, the regression is
+fitted to that origin's `train` and `weather_history` only and driven by its `weather_forecast`. The
+files go in `reforecasts/vera-water-2024-v1/`, never in `forecasts/`, and every row has a
+`reforecast_id` column naming the set (the challenge refuses a reforecast without one). Push them and
+the challenge scores them on the `eval` files and shows them on its Reforecasts page. The weather in
+the reforecast files has the challenge's names and units (`air_temperature` in kelvin, and so on: see
+the scripts' headers), not dynamical.org's.
+
+**Use only the files of the origin you are forecasting.** The real-time targets, another origin's
+files, the `eval` file or `challenge weather history` (which reaches today) contain the future, and a
+model trained on them looks better on past dates than it can be. Reforecast scores are self-reported
+for that reason; the challenge compares each model's real-time skill with the skill of the
+reforecasts it submitted before it started forecasting in real time, and flags a large drop.
+`ORIGINS` limits a run to some origins; a file that exists is kept unless `FORCE=1`, and a new push for
+an origin replaces the old one in the challenge's summary.
+
+These need a challenge-tools release that has `challenge reforecast` (newer than the version pinned in
+`requirements.txt` and the workflows).
 
 ## Submitting from Hugging Face (or GitLab, Bitbucket, Codeberg)
 
